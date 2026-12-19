@@ -1,0 +1,13 @@
+Check each entry (edition, pages) against the copy you actually consult before citing.
+1. S. W. Smith, The Scientist and Engineer's Guide to Digital Signal Processing.
+2. A. V. Oppenheim and R. W. Schafer, Discrete-Time Signal Processing, Pearson.
+3. J. G. Proakis and D. G. Manolakis, Digital Signal Processing, Pearson.
+4. M. L. Meade, Lock-in Amplifiers: Principles and Applications, Peter Peregrinus, 1983.
+5. J. H. Scofield, "Frequency-domain description of a lock-in amplifier",
+   American Journal of Physics 62(2), 1994.
+6. T. W. Parks and J. H. McClellan, "Chebyshev approximation for nonrecursive digital
+   filters with linear phase", IEEE Trans. Circuit Theory 19(2), 1972.
+7. F. J. Harris, "On the use of windows for harmonic analysis with the discrete
+   Fourier transform", Proc. IEEE 66(1), 1978.
+8. Stanford Research Systems, SR830 DSP Lock-In Amplifier manual.
+9. SciPy documentation: scipy.signal (firwin, remez, upfirdn, kaiserord).

@@ -1,0 +1,91 @@
+SOFTWARE LOCK-IN AMPLIFIER: THEORY AND MODULE GUIDE
+Angles: radians in code, degrees in configuration and reports. Times in s, frequencies in Hz.
+
+1. SCOPE AND ASSUMPTIONS
+Known reference frequency; amplitude and phase roughly constant over the record;
+additive white Gaussian noise in simulation; real recordings are not assumed white.
+
+2. THEORY
+Sinusoid: x(t) = A sin(2*pi*f0*t + phi). A is peak amplitude, phi the phase at t = 0.
+Power of a sine is A^2/2. AWGN: independent zero-mean normal samples with variance s^2,
+spread evenly over 0..fs/2. SNR(dB) = 10 log10((A^2/2)/s^2), so
+s = sqrt((A^2/2) / 10^(SNR/10)). At -30 dB and A = 1, s is about 22.4.
+
+Mixing and quadrature detection (w = 2*pi*f0), using product-to-sum identities:
+  A sin(wt+phi) sin(wt) = A/2 cos(phi) - A/2 cos(2wt+phi)
+  A sin(wt+phi) cos(wt) = A/2 sin(phi) + A/2 sin(2wt+phi)
+The low-pass removes the 2f0 terms: X = A/2 cos(phi), Y = A/2 sin(phi).
+Hence A = 2 sqrt(X^2+Y^2) and phi = atan2(Y, X). The factor 2 undoes the A/2 from the
+identity. atan2 gets the quadrant right. Using both references makes the amplitude
+independent of phase; a single sine mixer would give A/2 cos(phi), which is 0 at 90 deg.
+tests/test_lockin.py verifies scaling and sign on noiseless data.
+
+Carrier and baseband: before mixing the tone is at f0; after mixing it is at 0 Hz
+(plus an image at 2 f0). The cutoff refers to this baseband. A low-pass of cutoff fc
+acts on the input like a band-pass of half-width fc around f0.
+
+Frequency offset: if the input is at f0 + df, then X = A/2 |H(df)| cos(2 pi df t + phi)
+and Y = A/2 |H(df)| sin(2 pi df t + phi). X and Y beat at df. The magnitude
+2 sqrt(X^2+Y^2) stays A |H(df)|, but the time averages of X and Y tend to zero.
+
+3. FILTERS
+FIR: y[n] = sum h[k] x[n-k]. Always stable. Symmetric taps give linear phase and a
+constant group delay of (N-1)/2 samples.
+Frequency response: H(f) = sum h[k] exp(-j 2 pi f k / fs).
+Window method: truncated ideal sinc multiplied by a Hamming window. Cutoff is -6 dB.
+Parks-McClellan (remez): equiripple design minimising the maximum error. Passband edge
+fc - w/2, stopband edge fc + w/2, with w = 3.3 fs_low / N (same width as Hamming).
+A design is rejected if w >= 2 fc (no passband left).
+Order = N - 1. More taps give a sharper transition and a longer delay.
+
+Two stages (design decision): a single 0.5 Hz FIR at 48 kHz would need hundreds of
+thousands of taps. A Kaiser anti-alias FIR (80 dB) first decimates to about 40*fc,
+then the studied filter runs at that rate. "Filter order" in this project means the
+order of this second filter. Because fs_low scales with fc, the same N gives the same
+response shape at every cutoff.
+Delay = (Na-1)/(2 fs) + (N-1)/(2 fs_low). Only fully settled outputs are kept, and
+their times are shifted back by the delay.
+
+4. METRICS
+ENBW (one-sided) Bn = fs sum(h^2) / (2 (sum h)^2), h = combined impulse response.
+SNR improvement: output signal power X^2+Y^2 = A^2/4; output noise = s^2 sum(h^2)
+(each mixer passes s^2/2). With sum h = 1, output SNR / input SNR = 1/(2 sum h^2)
+= fs/(4 Bn) = (fs/2)/(2 Bn). So Bin = fs/2 and Bout = 2 Bn (both sides of f0).
+This is exact for white noise. Using Bout = Bn would be wrong by 3 dB. It does not
+hold for coloured noise such as room noise.
+This is the improvement of the instantaneous filtered output. Averaging X and Y over
+the whole record narrows the effective bandwidth further, so the reported amplitude
+improves with record length as well.
+Settling time: after a step, the time until the output enters and stays within 2 % of
+its final value. It is inversely proportional to fc: less noise means slower response.
+Phase error is wrapped to [-180, 180).
+At low SNR, A = 2 sqrt(X^2+Y^2) is biased upward (Rician statistics).
+
+5. BASELINES
+FFT: bin spacing fs/Nfft; resolution is set by record length (about 1/T), and zero
+padding does not improve it. A Hann window lowers leakage but widens the main lobe.
+This method searches f0 +/- 5 Hz, so it does not assume the exact frequency and pays
+for that with more phase error. Evaluating the DFT at exactly f0 would be a lock-in
+with a window-shaped low-pass.
+Band-pass: 20 Hz FIR, then amplitude = sqrt(2) RMS and phase from zero crossings.
+RMS counts in-band noise as signal. The phase step uses the known f0 to average many
+crossings, so it is coherent and performs much like the lock-in.
+
+6. MODULES (src/lockin)
+config.py      Config dataclass with validation.
+signal_gen.py  make_tone, noise_std, add_noise.
+filters.py     design_taps, design_lowpass, apply_lowpass, frequency_response.
+lockin.py      mix, lock_in, LockInResult, estimate_frequency_offset.
+metrics.py     errors, wrapping, ENBW, theoretical improvement, settling time.
+comparison.py  fft_peak, bandpass_filter, bandpass_estimate.
+audio_io.py    load_wav (channels, formats, explicit resampling).
+plotting.py    Matplotlib figures.
+results.py     CSV, JSON and PNG saving (added beyond the requested tree).
+
+7. REAL RECORDING PROCEDURE
+Play a 1 kHz tone at low volume from device A. Record 30-60 s on device B as
+uncompressed WAV, 48 kHz, with automatic gain control and noise suppression OFF
+(phone voice processing can remove a steady tone). Also record the room with the tone
+off as a control. Save both in data/recordings/raw and run experiments/07.
+Amplitude is in recorder full-scale units, not sound pressure. Absolute phase is not
+meaningful: the two devices share no time origin or clock.

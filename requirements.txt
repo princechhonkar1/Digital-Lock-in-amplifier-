@@ -1,0 +1,7 @@
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+streamlit>=1.32
+pytest>=8.0
+# Editable install of this project, so scripts can "import lockin"
+-e .

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+results/figures/*
+results/tables/*
+data/recordings/raw/*.wav
+data/recordings/processed/*.wav
+!**/.gitkeep
